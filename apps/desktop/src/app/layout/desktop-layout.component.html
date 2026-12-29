@@ -4,6 +4,10 @@
 
     <vault-nav-section />
 
+    @if (productNav(); as item) {
+      <bit-nav-item [icon]="item.icon" [text]="item.label | i18n" [route]="item.route" />
+    }
+
     <bit-nav-section [label]="'tools' | i18n">
       @if (sendEnabled()) {
         <app-send-filters-nav />

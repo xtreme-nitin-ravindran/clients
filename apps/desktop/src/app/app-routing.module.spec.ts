@@ -88,3 +88,7 @@ describe("desktop import route", () => {
     ]);
   });
 });
+
+it("does not register Secrets Manager in the OSS desktop router", () => {
+  expect(findRoute(routes, "secrets-manager")).toEqual([]);
+});

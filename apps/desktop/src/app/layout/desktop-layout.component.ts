@@ -1,12 +1,17 @@
-import { Component, inject } from "@angular/core";
+import { Component, inject, InjectionToken } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { RouterModule } from "@angular/router";
-import { map } from "rxjs";
+import { EMPTY, map, Observable } from "rxjs";
 
 import { PasswordManagerLogo } from "@bitwarden/assets/svg";
 import { DeviceType } from "@bitwarden/common/enums";
 import { PlatformUtilsService } from "@bitwarden/common/platform/abstractions/platform-utils.service";
-import { DialogService, LayoutComponent, NavigationModule } from "@bitwarden/components";
+import {
+  BitwardenIcon,
+  DialogService,
+  LayoutComponent,
+  NavigationModule,
+} from "@bitwarden/components";
 import { SendPolicyService } from "@bitwarden/send-ui";
 import { I18nPipe } from "@bitwarden/ui-common";
 import { VaultManageNavComponent, VaultNavSectionComponent } from "@bitwarden/vault";
@@ -17,6 +22,10 @@ import { CredentialGeneratorComponent } from "../tools/generator/credential-gene
 import { SendFiltersNavComponent } from "../tools/send/send-filters-nav.component";
 
 import { DesktopSideNavComponent } from "./desktop-side-nav.component";
+
+export const DESKTOP_PRODUCT_NAV = new InjectionToken<
+  Observable<{ route: string; label: string; icon: BitwardenIcon } | null>
+>("Desktop product navigation");
 
 // FIXME(https://bitwarden.atlassian.net/browse/CL-764): Migrate to OnPush
 // eslint-disable-next-line @angular-eslint/prefer-on-push-component-change-detection
@@ -39,6 +48,10 @@ export class DesktopLayoutComponent {
   private dialogService = inject(DialogService);
   private sendPolicyService = inject(SendPolicyService);
   private platformUtilsService = inject(PlatformUtilsService);
+
+  protected readonly productNav = toSignal(
+    inject(DESKTOP_PRODUCT_NAV, { optional: true }) ?? EMPTY,
+  );
 
   protected readonly logo = PasswordManagerLogo;
 

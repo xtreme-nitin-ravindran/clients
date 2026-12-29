@@ -38,7 +38,7 @@ import { AccountSwitcherV2Component } from "../../auth/components/account-switch
 import { SettingsNavComponent } from "../accounts/settings/settings-nav.component";
 import { SendFiltersNavComponent } from "../tools/send/send-filters-nav.component";
 
-import { DesktopLayoutComponent } from "./desktop-layout.component";
+import { DESKTOP_PRODUCT_NAV, DesktopLayoutComponent } from "./desktop-layout.component";
 import { DesktopSideNavComponent } from "./desktop-side-nav.component";
 
 // Mock the child component to isolate DesktopLayoutComponent testing
@@ -138,7 +138,12 @@ describe("DesktopLayoutComponent", () => {
       })
       .filter((text) => text !== undefined);
 
+  const productNav = new BehaviorSubject<{ route: string; label: string; icon: "bwi-key" } | null>(
+    null,
+  );
+
   beforeEach(async () => {
+    productNav.next(null);
     jest.clearAllMocks();
     canArchive$.next(true);
     archivedCiphers$.next([]);
@@ -155,6 +160,7 @@ describe("DesktopLayoutComponent", () => {
     await TestBed.configureTestingModule({
       imports: [DesktopLayoutComponent, RouterModule.forRoot([]), NavigationModule],
       providers: [
+        { provide: DESKTOP_PRODUCT_NAV, useValue: productNav },
         { provide: I18nService, useValue: i18nService },
         { provide: GlobalStateProvider, useValue: fakeGlobalStateProvider },
         { provide: DialogService, useValue: mock<DialogService>() },
@@ -254,6 +260,17 @@ describe("DesktopLayoutComponent", () => {
       "archiveNoun",
       "trash",
     ]);
+  });
+
+  it("adds and removes the optional product link without changing vault navigation", () => {
+    const original = navText();
+    productNav.next({ route: "product", label: "productLabel", icon: "bwi-key" });
+    fixture.detectChanges();
+    expect(navText()).toContain("productLabel");
+    expect(fixture.nativeElement.querySelector('a[href$="/product"]')).toBeTruthy();
+    productNav.next(null);
+    fixture.detectChanges();
+    expect(navText()).toEqual(original);
   });
 
   it("places the settings nav after Manage", () => {
