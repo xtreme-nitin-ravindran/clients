@@ -2,9 +2,11 @@ import { toSignal } from "@angular/core/rxjs-interop";
 import { TestBed } from "@angular/core/testing";
 import { provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
-import { BehaviorSubject, Subject } from "rxjs";
+import { mock } from "jest-mock-extended";
+import { BehaviorSubject, of, Subject } from "rxjs";
 
 import { authGuard } from "@bitwarden/angular/auth/guards";
+import { SecretService } from "@bitwarden/bit-sm";
 import { OrganizationService } from "@bitwarden/common/admin-console/abstractions/organization/organization.service.abstraction";
 import { Organization } from "@bitwarden/common/admin-console/models/domain/organization";
 import { AccountService } from "@bitwarden/common/auth/abstractions/account.service";
@@ -17,11 +19,14 @@ import { DESKTOP_PRODUCT_NAV } from "@bitwarden/desktop/app/layout/desktop-layou
 
 import { routes } from "../app-routing.module";
 
+import { SecretListService } from "./secret-list.service";
 import { SecretsManagerComponent } from "./secrets-manager.component";
 import { productNavFactory, secretsManagerNav } from "./secrets-manager.nav";
 
-function organization() {
+function organization(name = "Org") {
   return Object.assign(Object.create(Organization.prototype) as Organization, {
+    id: name.toLowerCase(),
+    name,
     enabled: true,
     useSecretsManager: true,
     accessSecretsManager: true,
@@ -42,7 +47,11 @@ describe("licensed desktop Secrets Manager", () => {
       toSignal(TestBed.inject(DESKTOP_PRODUCT_NAV), { requireSync: true }),
     )();
 
+  const secretsManagerRoute = () => routes[0].children![0];
+
   beforeEach(() => {
+    const secretList = mock<SecretListService>();
+    secretList.list$.mockReturnValue(of({ status: "loaded", secrets: [] }));
     account = new BehaviorSubject<{ id: string } | null>({ id: "first" });
     status = new BehaviorSubject<AuthenticationStatus>(AuthenticationStatus.Unlocked);
     flag = new BehaviorSubject(true);
@@ -54,7 +63,18 @@ describe("licensed desktop Secrets Manager", () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
-          { canMatch: routes[0].canMatch, path: "", children: routes[0].children },
+          {
+            canMatch: routes[0].canMatch,
+            path: "",
+            // Swap the real Secrets Manager services for a stub; the route's own providers
+            // would otherwise shadow anything provided to TestBed.
+            children: [
+              {
+                ...secretsManagerRoute(),
+                providers: [{ provide: SecretListService, useValue: secretList }],
+              },
+            ],
+          },
           { path: "", pathMatch: "full", children: [] },
         ]),
         { provide: DESKTOP_PRODUCT_NAV, useFactory: productNavFactory },
@@ -72,13 +92,22 @@ describe("licensed desktop Secrets Manager", () => {
     expect(getFeatureFlagValue(null, FeatureFlag.SmDesktop)).toBe(false);
   });
 
-  it("exposes the link and only a heading for an eligible user", async () => {
+  it("scopes the Secrets Manager services to its route", () => {
+    const provided = (secretsManagerRoute().providers ?? []).map(
+      (provider) => (provider as { provide: unknown }).provide ?? provider,
+    );
+    expect(provided).toEqual(expect.arrayContaining([SecretService, SecretListService]));
+  });
+
+  it("exposes the link and the Secrets Manager page for an eligible user", async () => {
     orgs.next([Object.assign(organization(), { enabled: false }), organization()]);
     expect(navigation()).toEqual(secretsManagerNav);
     expect(getFeatureFlag$).toHaveBeenCalledWith(FeatureFlag.SmDesktop);
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl("/secrets-manager", SecretsManagerComponent);
-    expect(harness.routeNativeElement?.textContent?.trim()).toBe("secretsManager");
+    expect(harness.routeNativeElement?.querySelector("h1")?.textContent?.trim()).toBe(
+      "secretsManager",
+    );
   });
 
   it.each([

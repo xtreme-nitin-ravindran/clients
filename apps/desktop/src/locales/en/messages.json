@@ -12,6 +12,26 @@
   "secretsManager": {
     "message": "Secrets Manager"
   },
+  "searchSecrets": {
+    "message": "Search secrets",
+    "description": "Placeholder text for searching secrets."
+  },
+  "secretsNoItemsTitle": {
+    "message": "No secrets to show",
+    "description": "Empty state to indicate that there are no secrets to display."
+  },
+  "projects": {
+    "message": "Projects",
+    "description": "Column header for the Secrets Manager projects a secret belongs to."
+  },
+  "unassigned": {
+    "message": "Unassigned",
+    "description": "Label for a secret that belongs to no Secrets Manager project."
+  },
+  "cannotDecryptProjectName": {
+    "message": "Cannot decrypt project name",
+    "description": "Tooltip text for project badges when the project name cannot be decrypted."
+  },
   "filters": {
     "message": "Filters"
   },

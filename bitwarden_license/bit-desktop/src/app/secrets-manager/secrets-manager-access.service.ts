@@ -2,6 +2,7 @@ import { inject, Injectable } from "@angular/core";
 import { catchError, distinctUntilChanged, map, of, shareReplay, startWith, switchMap } from "rxjs";
 
 import { OrganizationService } from "@bitwarden/common/admin-console/abstractions/organization/organization.service.abstraction";
+import { Organization } from "@bitwarden/common/admin-console/models/domain/organization";
 import { AccountService } from "@bitwarden/common/auth/abstractions/account.service";
 import { AuthService } from "@bitwarden/common/auth/abstractions/auth.service";
 import { AuthenticationStatus } from "@bitwarden/common/auth/enums/authentication-status";
@@ -11,22 +12,22 @@ import { ConfigService } from "@bitwarden/common/platform/abstractions/config/co
 /**
  * Decides whether the active account may open Secrets Manager in the desktop app.
  *
- * Emits `null` while the active account is being evaluated, then `true` only when the
- * account is unlocked, the feature flag is on, and at least one enabled organization
- * grants the user Secrets Manager access. Any error resolves to `false`.
+ * {@link organizations$} emits `null` while the active account is being evaluated, then the
+ * enabled organizations that grant the user Secrets Manager access, sorted by name. The list is
+ * empty unless the account is unlocked and the feature flag is on. Any error resolves to empty.
  */
 @Injectable({ providedIn: "root" })
 export class SecretsManagerAccessService {
   private readonly auth = inject(AuthService);
   private readonly config = inject(ConfigService);
-  private readonly organizations = inject(OrganizationService);
+  private readonly organizationService = inject(OrganizationService);
 
-  readonly allowed$ = inject(AccountService).activeAccount$.pipe(
+  readonly organizations$ = inject(AccountService).activeAccount$.pipe(
     map((account) => account?.id),
     distinctUntilChanged(),
     switchMap((id) => {
       if (!id) {
-        return of(false);
+        return of([]);
       }
       return this.auth.authStatusFor$(id).pipe(
         switchMap((status) =>
@@ -36,17 +37,27 @@ export class SecretsManagerAccessService {
         ),
         switchMap((enabled) =>
           enabled
-            ? this.organizations
-                .organizations$(id)
-                .pipe(map((orgs) => orgs.some((org) => org.enabled && org.canAccessSecretsManager)))
-            : of(false),
+            ? this.organizationService.organizations$(id).pipe(map(eligibleOrganizations))
+            : of([]),
         ),
-        catchError(() => of(false)),
-        // Clear the previous account's link while the new account is being evaluated.
+        catchError(() => of([])),
+        // Clear the previous account's state while the new account is being evaluated.
         startWith(null),
       );
     }),
+    shareReplay({ bufferSize: 1, refCount: true }),
+  );
+
+  /** `null` while pending, otherwise whether any organization grants access. */
+  readonly allowed$ = this.organizations$.pipe(
+    map((orgs) => (orgs === null ? null : orgs.length > 0)),
     distinctUntilChanged(),
     shareReplay({ bufferSize: 1, refCount: true }),
   );
+}
+
+function eligibleOrganizations(orgs: Organization[]): Organization[] {
+  return orgs
+    .filter((org) => org.enabled && org.canAccessSecretsManager)
+    .sort((a, b) => a.name.localeCompare(b.name));
 }

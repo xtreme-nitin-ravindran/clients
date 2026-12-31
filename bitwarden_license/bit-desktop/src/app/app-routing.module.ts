@@ -9,6 +9,7 @@ import {
 
 import {
   productNavFactory,
+  provideSecretsManager,
   SecretsManagerComponent,
   secretsManagerGuard,
   secretsManagerNav,
@@ -29,6 +30,7 @@ export const routes: Routes = [
         path: secretsManagerNav.route,
         component: SecretsManagerComponent,
         canActivate: [secretsManagerGuard],
+        providers: provideSecretsManager(),
       },
     ],
   },
