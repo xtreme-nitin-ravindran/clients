@@ -1,18 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, Injectable } from "@angular/core";
-import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { CanActivateFn, Router } from "@angular/router";
-import {
-  catchError,
-  distinctUntilChanged,
-  filter,
-  map,
-  of,
-  shareReplay,
-  skipWhile,
-  startWith,
-  switchMap,
-  take,
-} from "rxjs";
+import { inject, Injectable } from "@angular/core";
+import { catchError, distinctUntilChanged, map, of, shareReplay, startWith, switchMap } from "rxjs";
 
 import { OrganizationService } from "@bitwarden/common/admin-console/abstractions/organization/organization.service.abstraction";
 import { AccountService } from "@bitwarden/common/auth/abstractions/account.service";
@@ -20,16 +7,16 @@ import { AuthService } from "@bitwarden/common/auth/abstractions/auth.service";
 import { AuthenticationStatus } from "@bitwarden/common/auth/enums/authentication-status";
 import { FeatureFlag } from "@bitwarden/common/enums/feature-flag.enum";
 import { ConfigService } from "@bitwarden/common/platform/abstractions/config/config.service";
-import { I18nPipe } from "@bitwarden/ui-common";
 
-export const secretsManagerNav = {
-  route: "secrets-manager",
-  label: "secretsManager",
-  icon: "bwi-key",
-} as const;
-
+/**
+ * Decides whether the active account may open Secrets Manager in the desktop app.
+ *
+ * Emits `null` while the active account is being evaluated, then `true` only when the
+ * account is unlocked, the feature flag is on, and at least one enabled organization
+ * grants the user Secrets Manager access. Any error resolves to `false`.
+ */
 @Injectable({ providedIn: "root" })
-export class SecretsManagerAccess {
+export class SecretsManagerAccessService {
   private readonly auth = inject(AuthService);
   private readonly config = inject(ConfigService);
   private readonly organizations = inject(OrganizationService);
@@ -62,41 +49,4 @@ export class SecretsManagerAccess {
     distinctUntilChanged(),
     shareReplay({ bufferSize: 1, refCount: true }),
   );
-}
-
-export function productNavFactory() {
-  return inject(SecretsManagerAccess).allowed$.pipe(
-    map((allowed) => (allowed ? secretsManagerNav : null)),
-  );
-}
-
-export const secretsManagerGuard: CanActivateFn = () => {
-  const router = inject(Router);
-  return inject(SecretsManagerAccess).allowed$.pipe(
-    filter((allowed) => allowed !== null),
-    map((allowed) => allowed || router.parseUrl("/")),
-  );
-};
-
-@Component({
-  selector: "app-secrets-manager",
-  imports: [I18nPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: '<h1 class="tw-p-6">{{ "secretsManager" | i18n }}</h1>',
-})
-export class SecretsManagerComponent {
-  constructor() {
-    const router = inject(Router);
-    inject(SecretsManagerAccess)
-      .allowed$.pipe(
-        // Ignore initial resolution only. A later pending state means the account changed.
-        skipWhile((allowed) => allowed === null),
-        filter((allowed) => !allowed),
-        take(1),
-        takeUntilDestroyed(),
-      )
-      .subscribe(() => {
-        void router.navigateByUrl("/", { replaceUrl: true });
-      });
-  }
 }

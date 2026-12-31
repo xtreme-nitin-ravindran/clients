@@ -15,8 +15,10 @@ import { ConfigService } from "@bitwarden/common/platform/abstractions/config/co
 import { I18nService } from "@bitwarden/common/platform/abstractions/i18n.service";
 import { DESKTOP_PRODUCT_NAV } from "@bitwarden/desktop/app/layout/desktop-layout.component";
 
-import { routes } from "./app-routing.module";
-import { productNavFactory, SecretsManagerComponent, secretsManagerNav } from "./secrets-manager";
+import { routes } from "../app-routing.module";
+
+import { SecretsManagerComponent } from "./secrets-manager.component";
+import { productNavFactory, secretsManagerNav } from "./secrets-manager.nav";
 
 function organization() {
   return Object.assign(Object.create(Organization.prototype) as Organization, {
